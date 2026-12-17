@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Palette Prism — Perceptual OKLCH Color System Studio</title>
+  <meta name="description" content="Generate mathematically uniform OKLCH 50–950 color systems, audit every pair with an interactive WCAG 2.1 contrast matrix, simulate color-blindness on a live UI theme, and export to CSS, Tailwind v4, SCSS, or W3C Design Tokens.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Real SVG Color Vision Deficiency (CVD) feColorMatrix filters -->
+  <svg class="sr-svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- Protanopia (L-cone deficiency) -->
+      <filter id="cvd-protanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.152286  1.052583 -0.204868  0  0
+          0.114503  0.786281  0.099216  0  0
+         -0.003882 -0.048116  1.051998  0  0
+          0         0         0         1  0"/>
+      </filter>
+      <!-- Deuteranopia (M-cone deficiency) -->
+      <filter id="cvd-deuteranopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.367322  0.860646 -0.227968  0  0
+          0.280085  0.672501  0.047413  0  0
+         -0.011820  0.042940  0.968881  0  0
+          0         0         0         1  0"/>
+      </filter>
+      <!-- Tritanopia (S-cone deficiency) -->
+      <filter id="cvd-tritanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          1.255528 -0.076749 -0.178779  0  0
+         -0.078411  0.930809  0.147602  0  0
+          0.004733  0.691367  0.303900  0  0
+          0         0         0         1  0"/>
+      </filter>
+      <!-- Achromatopsia (Monochromacy, Rec. 709 luminance) -->
+      <filter id="cvd-achromatopsia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.2126  0.7152  0.0722  0  0
+          0.2126  0.7152  0.0722  0  0
+          0.2126  0.7152  0.0722  0  0
+          0       0       0       1  0"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24">
+            <rect width="28" height="28" rx="6" fill="currentColor"/>
+            <polygon points="14,5 23,22 5,22" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linejoin="round"/>
+            <line x1="9.5" y1="15.5" x2="18.5" y2="15.5" stroke="var(--accent-dot)" stroke-width="2"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">Palette Prism</h1>
+          <p class="brand-sub">Perceptual OKLCH Color System Studio</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="control-inline" for="cvdSelect">
+          <span class="control-label">Vision</span>
+          <select id="cvdSelect" class="select-compact" aria-label="Color blindness simulator">
+            <option value="none">Normal Vision</option>
+            <option value="protanopia">Protanopia (No Red)</option>
+            <option value="deuteranopia">Deuteranopia (No Green)</option>
+            <option value="tritanopia">Tritanopia (No Blue)</option>
+            <option value="achromatopsia">Achromatopsia (Mono)</option>
+          </select>
+        </label>
+
+        <button id="randomBtn" class="btn btn-secondary" type="button" title="Generate random harmonious seed (Spacebar)">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M2 5h3l5 6h4M12 9l2 2-2 2M2 11h3l1.5-1.8M10 5h4M12 3l2 2-2 2"/>
+          </svg>
+          <span>Randomize</span>
+          <kbd>Space</kbd>
+        </button>
+
+        <button id="appThemeBtn" class="btn btn-icon" type="button" aria-label="Toggle studio dark mode" title="Toggle studio light/dark theme">
+          <svg id="themeIcon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="8" cy="8" r="3.2"/>
+            <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Seed & Generator Control Deck -->
+    <section class="panel controls-panel" aria-label="Color Seed Controls">
+      <div class="controls-grid">
+        <div class="seed-group">
+          <label class="field-label" for="seedHexInput">Brand Seed Color</label>
+          <div class="seed-inputs">
+            <input id="seedColorPicker" type="color" value="#1E52B6" aria-label="Pick brand seed color">
+            <input id="seedHexInput" type="text" value="#1E52B6" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex color code">
+            <span id="seedOklchReadout" class="mono-pill">oklch(0.471 0.167 262.7)</span>
+          </div>
+        </div>
+
+        <div class="harmony-group">
+          <span class="field-label">Harmony Mode</span>
+          <div id="harmonySegmented" class="segmented" role="radiogroup" aria-label="Harmony mode">
+            <button type="button" data-harmony="monochrome" role="radio" aria-checked="false">Mono</button>
+            <button type="button" data-harmony="complementary" role="radio" aria-checked="true" class="active">Complement</button>
+            <button type="button" data-harmony="analogous" role="radio" aria-checked="false">Analogous</button>
+            <button type="button" data-harmony="triadic" role="radio" aria-checked="false">Triadic</button>
+            <button type="button" data-harmony="split-complementary" role="radio" aria-checked="false">Split-Comp</button>
+          </div>
+        </div>
+
+        <div class="sliders-group">
+          <label class="slider-item">
+            <span class="slider-head"><span>Chroma</span><strong id="chromaVal" class="mono">100%</strong></span>
+            <input id="chromaSlider" type="range" min="0.2" max="1.4" step="0.02" value="1.0">
+          </label>
+          <label class="slider-item">
+            <span class="slider-head"><span>Hue Drift</span><strong id="hueDriftVal" class="mono">0°</strong></span>
+            <input id="hueDriftSlider" type="range" min="-24" max="24" step="1" value="0">
+          </label>
+          <label class="slider-item">
+            <span class="slider-head"><span>Neutral Tint</span><strong id="neutralTintVal" class="mono">0.012</strong></span>
+            <input id="neutralTintSlider" type="range" min="0" max="0.032" step="0.001" value="0.012">
+          </label>
+          <label class="toggle-item" title="Pin the closest lightness stop to your exact seed color">
+            <input id="preserveSeedToggle" type="checkbox">
+            <span>Pin Exact Seed</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Curated Presets Strip -->
+      <div class="presets-bar">
+        <span class="presets-label">Curated Seeds</span>
+        <div id="presetsList" class="presets-list"></div>
+      </div>
+    </section>
+
+    <!-- CVD Active Banner (shown only when CVD filter != none) -->
+    <div id="cvdBanner" class="cvd-banner" hidden>
+      <div class="cvd-banner-content">
+        <span class="cvd-dot" aria-hidden="true"></span>
+        <span>Color Vision Deficiency simulation active: <strong id="cvdBannerName"></strong> — applied live to swatches and UI preview below.</span>
+      </div>
+      <button id="resetCvdBtn" type="button" class="btn-link">Reset to Normal</button>
+    </div>
+
+    <!-- Perceptual Swatch Ramps -->
+    <section class="panel swatches-panel" id="swatchesSection" aria-label="Generated OKLCH Color Ramps">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Perceptual 50–950 Color System</h2>
+          <p class="section-desc">Click any swatch to copy its color value. Gamut-clamped via binary search in OKLCH to preserve exact perceptual lightness.</p>
+        </div>
+        <div class="copy-mode-toggle" role="group" aria-label="Click copy format">
+          <span class="control-label">Click copies:</span>
+          <button type="button" class="pill-btn active" data-copy-format="hex">HEX</button>
+          <button type="button" class="pill-btn" data-copy-format="oklch">OKLCH</button>
+          <button type="button" class="pill-btn" data-copy-format="rgb">RGB</button>
+        </div>
+      </div>
+
+      <div id="rampsContainer" class="ramps-container cvd-target"></div>
+    </section>
+
+    <!-- Main Workbench Tabs -->
+    <section class="workbench">
+      <nav class="tabs-nav" role="tablist" aria-label="Palette Workbench Views">
+        <button type="button" role="tab" aria-selected="true" class="tab-btn active" data-tab="preview">
+          Live UI Theme Preview
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="matrix">
+          WCAG Contrast Matrix
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="export">
+          Export Tokens
+        </button>
+      </nav>
+
+      <!-- TAB 1: Live UI Theme Preview -->
+      <div id="tab-preview" class="tab-panel active" role="tabpanel">
+        <div class="panel preview-shell">
+          <div class="preview-toolbar">
+            <div>
+              <h3 class="panel-heading">Live Interface Preview</h3>
+              <p class="panel-sub">All surfaces, typography, borders, alerts, inputs, and charts update instantaneously from your generated OKLCH tokens.</p>
+            </div>
+            <div class="segmented" role="group" aria-label="Preview color mode">
+              <button type="button" id="previewLightBtn" class="active">Light UI</button>
+              <button type="button" id="previewDarkBtn">Dark UI</button>
+            </div>
+          </div>
+
+          <div id="uiPreviewStage" class="ui-stage cvd-target" data-preview-mode="light">
+            <!-- Mock Navigation Bar -->
+            <div class="mock-nav">
+              <div class="mock-nav-left">
+                <span class="mock-logo"></span>
+                <span class="mock-brand">Meridian Analytics</span>
+                <div class="mock-nav-links">
+                  <span class="mock-link active">Overview</span>
+                  <span class="mock-link">Deployments</span>
+                  <span class="mock-link">Telemetry</span>
+                  <span class="mock-link">Billing</span>
+                </div>
+              </div>
+              <div class="mock-nav-right">
+                <span class="mock-badge">v4.2 Stable</span>
+                <button type="button" class="mock-btn mock-btn-primary">New Release</button>
+              </div>
+            </div>
+
+            <!-- KPI Cards + SVG Sparkline -->
+            <div class="mock-kpi-grid">
+              <div class="mock-card">
+                <div class="mock-card-top">
+                  <span class="mock-label">Monthly Active Teams</span>
+                  <span class="mock-delta positive">+18.4%</span>
+                </div>
+                <div class="mock-metric">14,280</div>
+                <svg class="mock-sparkline" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="spark-area" d="M0 36 L25 32 L50 34 L75 24 L100 26 L125 18 L150 20 L175 11 L200 7 L200 44 L0 44 Z"/>
+                  <polyline class="spark-line" fill="none" stroke-width="2.2" points="0,36 25,32 50,34 75,24 100,26 125,18 150,20 175,11 200,7"/>
+                  <circle class="spark-dot" cx="200" cy="7" r="3.5"/>
+                </svg>
+              </div>
+
+              <div class="mock-card">
+                <div class="mock-card-top">
+                  <span class="mock-label">P99 Edge Latency</span>
+                  <span class="mock-delta accent">24 ms</span>
+                </div>
+                <div class="mock-metric">19.6 ms</div>
+                <div class="mock-bar-group" aria-hidden="true">
+                  <div class="mock-bar" style="height: 55%"></div>
+                  <div class="mock-bar" style="height: 70%"></div>
+                  <div class="mock-bar" style="height: 48%"></div>
+                  <div class="mock-bar" style="height: 82%"></div>
+                  <div class="mock-bar highlight" style="height: 92%"></div>
+                  <div class="mock-bar" style="height: 64%"></div>
+                  <div class="mock-bar" style="height: 58%"></div>
+                </div>
+              </div>
+
+              <div class="mock-card">
+                <div class="mock-card-top">
+                  <span class="mock-label">Token Contrast Audit</span>
+                  <span class="mock-delta positive">AAA Ready</span>
+                </div>
+                <div class="mock-metric">99.94%</div>
+                <div class="mock-progress-track">
+                  <div class="mock-progress-fill" style="width: 84%"></div>
+                </div>
+                <p class="mock-caption">Primary surface &amp; body copy calibrated via OKLCH L-step targets.</p>
+              </div>
+            </div>
+
+            <!-- Interactive Components Grid -->
+            <div class="mock-lower-grid">
+              <div class="mock-card mock-controls-card">
+                <h4 class="mock-section-title">Buttons &amp; Alerts</h4>
+                <div class="mock-btn-row">
+                  <button type="button" class="mock-btn mock-btn-primary">Primary Action</button>
+                  <button type="button" class="mock-btn mock-btn-secondary">Secondary</button>
+                  <button type="button" class="mock-btn mock-btn-outline">Outline</button>
+                  <button type="button" class="mock-btn mock-btn-ghost">Ghost</button>
+                  <button type="button" class="mock-btn mock-btn-accent">Harmony Accent</button>
+                </div>
+
+                <div class="mock-alert mock-alert-primary">
+                  <strong>System Token Sync:</strong> 11-step perceptual ramp applied across light and dark surface variables.
+                </div>
+                <div class="mock-alert mock-alert-accent">
+                  <strong>Harmony Accent Notice:</strong> Secondary hue derived geometrically in OKLCH maintains equal visual weight.
+                </div>
+              </div>
+
+              <div class="mock-card mock-form-card">
+                <h4 class="mock-section-title">Form Controls</h4>
+                <div class="mock-form-row">
+                  <label class="mock-field">
+                    <span>Workspace Slug</span>
+                    <input type="text" value="acme-design-system" readonly>
+                  </label>
+                  <label class="mock-field">
+                    <span>Environment</span>
+                    <select aria-label="Mock environment">
+                      <option>Production (Edge)</option>
+                      <option>Staging</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="mock-check-row">
+                  <label class="mock-check"><input type="checkbox" checked> <span>Enforce WCAG AA minimum</span></label>
+                  <label class="mock-check"><input type="checkbox" checked> <span>Export OKLCH gamut-safe</span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: WCAG 2.1 Contrast Matrix -->
+      <div id="tab-matrix" class="tab-panel" role="tabpanel" hidden>
+        <div class="panel matrix-shell">
+          <div class="matrix-toolbar">
+            <div>
+              <h3 class="panel-heading">WCAG 2.1 Contrast Matrix</h3>
+              <p class="panel-sub">Rows = Background · Columns = Foreground Text. Click any cell to inspect typography legibility and exact luminance ratios.</p>
+            </div>
+            <div class="matrix-controls">
+              <div class="segmented" id="matrixScaleSwitch" role="group" aria-label="Matrix color scale">
+                <button type="button" data-scale="primary" class="active">Primary</button>
+                <button type="button" data-scale="neutral">Neutral</button>
+              </div>
+              <div class="segmented" id="matrixFilterSwitch" role="group" aria-label="Minimum WCAG threshold">
+                <button type="button" data-min="0" class="active">All</button>
+                <button type="button" data-min="3">≥ 3.0 AA+</button>
+                <button type="button" data-min="4.5">≥ 4.5 AA</button>
+                <button type="button" data-min="7">≥ 7.0 AAA</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="matrix-layout">
+            <div class="matrix-scroll">
+              <table id="contrastMatrixTable" class="contrast-table" aria-label="WCAG Contrast Ratio Matrix"></table>
+            </div>
+
+            <aside class="pair-inspector" aria-label="Selected Color Pair Inspector">
+              <div class="inspector-head">
+                <h4>Pair Inspector</h4>
+                <button id="swapPairBtn" type="button" class="btn btn-secondary btn-sm">Swap FG / BG</button>
+              </div>
+
+              <div id="pairSpecimen" class="pair-specimen">
+                <div class="pair-specimen-kicker">LARGE DISPLAY · 24PX BOLD</div>
+                <div class="pair-specimen-heading">Perceptual Clarity</div>
+                <p class="pair-specimen-body">
+                  Body copy at 15px regular weight. WCAG 2.1 requires at least 4.5:1 for normal text (AA) and 7.0:1 for enhanced contrast (AAA).
+                </p>
+                <div class="pair-specimen-chips">
+                  <span class="pair-specimen-btn">Interactive Label</span>
+                  <span class="pair-specimen-meta">Caption · 12px</span>
+                </div>
+              </div>
+
+              <div class="inspector-metrics">
+                <div class="ratio-readout">
+                  <span class="ratio-label">Contrast Ratio</span>
+                  <strong id="inspectorRatio" class="ratio-value mono">—</strong>
+                </div>
+                <div id="inspectorBadges" class="wcag-badges"></div>
+              </div>
+
+              <div class="pair-swatches-info">
+                <div class="pair-token-row">
+                  <span id="inspectorFgDot" class="token-dot"></span>
+                  <div>
+                    <div class="token-role">Foreground · <strong id="inspectorFgName"></strong></div>
+                    <div id="inspectorFgVal" class="mono muted-sm"></div>
+                  </div>
+                </div>
+                <div class="pair-token-row">
+                  <span id="inspectorBgDot" class="token-dot"></span>
+                  <div>
+                    <div class="token-role">Background · <strong id="inspectorBgName"></strong></div>
+                    <div id="inspectorBgVal" class="mono muted-sm"></div>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Multi-Format Export -->
+      <div id="tab-export" class="tab-panel" role="tabpanel" hidden>
+        <div class="panel export-shell">
+          <div class="export-toolbar">
+            <div class="export-left">
+              <div class="segmented" id="exportFormatTabs" role="group" aria-label="Export format">
+                <button type="button" data-format="css" class="active">CSS :root</button>
+                <button type="button" data-format="tailwind">Tailwind v4</button>
+                <button type="button" data-format="dtcg">Design Tokens JSON</button>
+                <button type="button" data-format="scss">SCSS</button>
+              </div>
+              <label class="prefix-field">
+                <span>Token prefix</span>
+                <input id="tokenPrefixInput" type="text" value="brand" maxlength="24" spellcheck="false">
+              </label>
+            </div>
+            <div class="export-actions">
+              <button id="copyExportBtn" type="button" class="btn btn-primary">Copy Code</button>
+              <button id="downloadExportBtn" type="button" class="btn btn-secondary">Download File</button>
+            </div>
+          </div>
+
+          <pre id="exportCodeOutput" class="export-code" tabindex="0"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Palette Prism · Exact Björn Ottosson OKLab / OKLCH Color Math · Zero External Dependencies</span>
+      <span>100% Client-Side · MIT License</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./color-math.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
